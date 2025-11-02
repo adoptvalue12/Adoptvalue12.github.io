@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>PetFairy — Trade Checker</title>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg1:#071030; --card:#071428AA; --glass: rgba(255,255,255,0.04);
+    --accent1:#8b5cf6; --accent2:#06b6d4; --text:#e6eef8;
+  }
+  *{box-sizing:border-box}
+  body{margin:0; font-family:'Poppins',sans-serif; background:linear-gradient(180deg,#071030,#0b1220); color:var(--text); display:flex; flex-direction:column; align-items:center; gap:12px; padding:14px}
+  h1{margin:6px 0 0 0; font-size:20px; background:linear-gradient(90deg,var(--accent1),var(--accent2)); -webkit-background-clip:text; color:transparent; font-weight:700}
+  .board{display:flex; gap:18px; flex-wrap:wrap; justify-content:center; width:100%; max-width:1200px}
+  .panel{background:var(--card); border-radius:12px; padding:14px; width:340px; min-width:260px; border:1px solid rgba(255,255,255,0.03); box-shadow:0 10px 30px rgba(0,0,0,0.6)}
+  .panel h2{margin:0 0 10px 0; text-align:center}
+  .grid{display:grid; grid-template-columns:repeat(2,1fr); gap:10px}
+  .slot{background: rgba(255,255,255,0.025); border:2px dashed rgba(255,255,255,0.04); border-radius:10px; aspect-ratio:1/1; position:relative; overflow:hidden; display:flex; align-items:center; justify-content:center; cursor:pointer; transition: transform .12s ease, box-shadow .12s ease}
+  .slot:hover{ transform:translateY(-6px); box-shadow:0 14px 40px rgba(0,0,0,0.7) }
+  .plus{font-size:36px; opacity:0.7}
+  .slot img{ width:86%; height:auto; border-radius:8px; display:block }
+  .pet-name{ position:absolute; bottom:6px; left:6px; right:6px; text-align:center; font-size:12px; background:rgba(0,0,0,0.5); padding:6px; border-radius:8px }
+  .remove-btn{ position:absolute; top:6px; right:6px; background:rgba(0,0,0,0.5); border:none; color:white; border-radius:6px; padding:4px 6px; cursor:pointer; font-weight:700 }
+  .attr-row{ display:flex; gap:6px; justify-content:center; margin-top:8px; flex-wrap:wrap }
+  .attr-btn{ font-size:12px; padding:6px 8px; border-radius:8px; border:none; cursor:pointer; background:rgba(255,255,255,0.03); color:var(--text) }
+  .attr-btn.active{ background:linear-gradient(90deg,var(--accent1),var(--accent2)); color:#041025; font-weight:700 }
+  .result{ margin-top:8px; text-align:center; width:100%; max-width:980px; padding:12px; border-radius:12px; font-weight:700; box-shadow:0 10px 40px rgba(2,6,23,0.6) }
+  .win{ background:#A7F3D0; color:#064E3B } .fair{ background:#FEF3C7; color:#92400E } .lose{ background:#FECACA; color:#7F1D1D } .empty{ background:rgba(255,255,255,0.02); color:#dfe7f7 }
+  /* modal/gallery */
+  .modal{ position:fixed; inset:0; display:none; align-items:center; justify-content:center; background:rgba(0,0,0,0.6); z-index:60; padding:18px }
+  .modal.show{ display:flex }
+  .modal-card{ width:100%; max-width:980px; max-height:86vh; overflow:auto; background:linear-gradient(180deg,rgba(255,255,255,0.02),rgba(255,255,255,0.01)); border-radius:12px; padding:14px; border:1px solid rgba(255,255,255,0.03) }
+  .modal-top{ display:flex; gap:10px; align-items:center; margin-bottom:12px }
+  .search{ flex:1; padding:10px 12px; border-radius:10px; border:1px solid rgba(255,255,255,0.04); background:rgba(255,255,255,0.02); color:var(--text) }
+  .close-btn{ background:#ef4444; color:white; border:none; padding:8px 12px; border-radius:8px; cursor:pointer }
+  .pet-grid{ display:grid; grid-template-columns: repeat(auto-fill,minmax(120px,1fr)); gap:10px }
+  .pet-card{ background:rgba(255,255,255,0.02); border-radius:10px; padding:8px; text-align:center; cursor:pointer; border:1px solid rgba(255,255,255,0.02); transition:transform .12s }
+  .pet-card:hover{ transform:translateY(-6px); box-shadow:0 10px 30px rgba(0,0,0,0.6) }
+  .pet-card img{ width:76%; height:auto; display:block; margin:0 auto }
+  .pet-card .meta{ font-size:12px; margin-top:6px; color:var(--text) }
+  /* choose attributes modal */
+  .choose-modal{ display:none; position:fixed; inset:0; align-items:center; justify-content:center; background:rgba(2,6,23,0.6); z-index:90 }
+  .choose-modal.show{ display:flex }
+  .choose-card{ background:linear-gradient(180deg,#071428,#0b2030); padding:14px; border-radius:12px; width:360px; max-width:95vw; border:1px solid rgba(255,255,255,0.04) }
+  .choose-card h3{ margin:0 0 8px 0; text-align:center }
+  .choose-row{ display:flex; gap:8px; flex-wrap:wrap; justify-content:center; margin:8px 0 }
+  .choose-btn{ padding:8px 10px; border-radius:8px; border:none; background:rgba(255,255,255,0.03); color:var(--text); cursor:pointer }
+  .choose-btn.active{ background:linear-gradient(90deg,var(--accent1),var(--accent2)); color:#041025; font-weight:700 }
+  .choose-actions{ display:flex; gap:8px; justify-content:center; margin-top:10px }
+  .ok-btn{ background:#10b981; color:white; border:none; padding:8px 12px; border-radius:8px; cursor:pointer }
+  .cancel-btn{ background:#ef4444; color:white; border:none; padding:8px 12px; border-radius:8px; cursor:pointer }
+  .controls{ display:flex; gap:8px; justify-content:center; margin-top:10px }
+  .clear-btn{ background:rgba(255,255,255,0.03); border:none; padding:8px 10px; border-radius:8px; color:var(--text); cursor:pointer }
+  @media (max-width:760px){ .panel{ width:100% } }
+</style>
+</head>
+<body>
+<h1>🧚 PetFairy — Trade Checker</h1>
+<div class="board">
+  <div class="panel">
+    <h2>💸 Your Offer</h2>
+    <div id="offerGrid" class="grid"></div>
+    <div class="controls">
+      <button id="clearOffer" class="clear-btn">Clear</button>
+    </div>
+  </div>
+  <div class="panel">
+    <h2>🎁 Received Offer</h2>
+    <div id="receiveGrid" class="grid"></div>
+    <div class="controls">
+      <button id="clearReceive" class="clear-btn">Clear</button>
+    </div>
+  </div>
+</div>
+<div id="result" class="result empty">Add pets to start</div>
+<div style="font-size:13px; opacity:0.9; color:#cfe8ff; text-align:center; max-width:980px">Images come from public Adopt Me wikis. Add <code>pets.json</code> in the same folder to load the full pet database.</div>
+<!-- gallery modal -->
+<div id="modal" class="modal" aria-hidden="true">
+  <div class="modal-card" role="dialog" aria-modal="true">
+    <div class="modal-top">
+      <input id="searchPet" class="search" placeholder="Search a pet (ex: Bat Dragon)" />
+      <button id="closeModal" class="close-btn">Close</button>
+    </div>
+    <div id="petGrid" class="pet-grid"></div>
+  </div>
+</div>
+<!-- choose attributes modal -->
+<div id="chooseModal" class="choose-modal" aria-hidden="true">
+  <div class="choose-card">
+    <h3 id="chooseTitle">Choose attributes</h3>
+    <div class="choose-row" id="chooseRow">
+      <button class="choose-btn" data-attr="ride">RIDE</button>
+      <button class="choose-btn" data-attr="fly">FLY</button>
+      <button class="choose-btn" data-attr="neon">NEON</button>
+      <button class="choose-btn" data-attr="mega">MEGA</button>
+    </div>
+    <div class="choose-actions">
+      <button id="chooseCancel" class="cancel-btn">Cancel</button>
+      <button id="chooseAdd" class="ok-btn">Add pet</button>
+    </div>
+  </div>
+</div>
+<script>
+/* Load pets.json if present; otherwise use embedded fallback list */
+let petsData = {};
+const fallback = {};
+async function loadPets(){
+  try{
+    const r = await fetch('pets.json');
+    if(!r.ok) throw new Error('no pets.json');
+    petsData = await r.json();
+    console.log('Loaded pets.json with', Object.keys(petsData).length, 'pets');
+  }catch(e){
+    console.log('No pets.json found, using embedded list');
+    petsData = embeddedPets();
+  }
+  buildGallery();
+}
+/* Embedded shorter list if pets.json missing */
+function embeddedPets(){
+  return {
+    "Bat Dragon": {"base":3000, "img":"https://static.wikia.nocookie.net/adoptme/images/b/b9/Bat_Dragon.png"},
+    "Shadow Dragon": {"base":2500, "img":"https://static.wikia.nocookie.net/adoptme/images/5/5e/Shadow_Dragon.png"},
+    "Giraffe": {"base":2000, "img":"https://static.wikia.nocookie.net/adoptme/images/0/09/Giraffe.png"},
+    "Frost Dragon": {"base":1800, "img":"https://static.wikia.nocookie.net/adoptme/images/8/8d/Frost_Dragon.png"},
+    "Owl": {"base":1500, "img":"https://static.wikia.nocookie.net/adoptme/images/3/38/Owl.png"},
+    "Parrot": {"base":1400, "img":"https://static.wikia.nocookie.net/adoptme/images/d/d1/Parrot.png"},
+    "Dragon": {"base":1000, "img":"https://static.wikia.nocookie.net/adoptme/images/6/6b/Dragon.png"},
+    "Phoenix": {"base":1700, "img":"https://static.wikia.nocookie.net/adoptme/images/c/c8/Phoenix.png"},
+    "Giant Panda": {"base":1100, "img":"https://static.wikia.nocookie.net/adoptme/images/2/2f/Giant_Panda.png"}
+  };
+}
+/* multipliers */
+const MULT = { ride:1.2, fly:1.2, neon:3, mega:12 };
+const maxSlots = 4;
+const offerGrid = document.getElementById('offerGrid');
+const receiveGrid = document.getElementById('receiveGrid');
+const modal = document.getElementById('modal');
+const petGrid = document.getElementById('petGrid');
+const searchPet = document.getElementById('searchPet');
+const resultDiv = document.getElementById('result');
+const chooseModal = document.getElementById('chooseModal');
+const chooseRow = document.getElementById('chooseRow');
+const chooseTitle = document.getElementById('chooseTitle');
+let currentSlot = null; // slot we're filling
+let selectedPetName = null; // temporary chosen pet name
+/* create slots */
+function makeSlot(side, index){
+  const s = document.createElement('div');
+  s.className = 'slot';
+  s.dataset.side = side;
+  s.dataset.index = index;
+  s.innerHTML = '<div class="plus">+</div>';
+  s.addEventListener('click', ()=> openGallery(s));
+  return s;
+}
+function setup(){ for(let i=0;i<maxSlots;i++){ offerGrid.appendChild(makeSlot('offer',i)); receiveGrid.appendChild(makeSlot('receive',i)); } }
+setup();
+/* build gallery */
+function buildGallery(filter=''){
+  petGrid.innerHTML = '';
+  const names = Object.keys(petsData).filter(n=> n.toLowerCase().includes(filter.toLowerCase()));
+  names.sort((a,b)=> (petsData[b].base||0) - (petsData[a].base||0));
+  names.forEach(name=>{
+    const p = petsData[name];
+    const c = document.createElement('div');
+    c.className = 'pet-card';
+    c.innerHTML = `<img src="${p.img}" alt="${name}"><div class="meta">${name}<div style=\"font-weight:700;margin-top:6px\">${p.base}</div></div>`;
+    c.addEventListener('click', ()=> onPetCardClick(name));
+    petGrid.appendChild(c);
+  });
+}
+function openGallery(slot){ currentSlot = slot; modal.classList.add('show'); searchPet.value=''; buildGallery(); searchPet.focus(); }
+/* close modal */
+document.getElementById('closeModal').addEventListener('click', ()=>{ modal.classList.remove('show'); currentSlot=null; });
+modal.addEventListener('click', (e)=>{ if(e.target === modal){ modal.classList.remove('show'); currentSlot=null; } });
+searchPet.addEventListener('input', (e)=> buildGallery(e.target.value));
+function onPetCardClick(name){ selectedPetName = name; chooseTitle.innerText = `Add ${name} — choose attributes`; chooseRow.querySelectorAll('.choose-btn').forEach(b=> b.classList.remove('active')); chooseModal.classList.add('show'); }
+chooseRow.addEventListener('click', (e)=>{ const b = e.target.closest('.choose-btn'); if(!b) return; b.classList.toggle('active'); });
+document.getElementById('chooseCancel').addEventListener('click', ()=>{ chooseModal.classList.remove('show'); selectedPetName=null; });
+document.getElementById('chooseAdd').addEventListener('click', ()=>{
+  if(!currentSlot || !selectedPetName) { chooseModal.classList.remove('show'); return; }
+  const data = petsData[selectedPetName];
+  currentSlot.innerHTML = `
+    <button class="remove-btn" title="Remove">X</button>
+    <img src="${data.img}" alt="${selectedPetName}">
+    <div class="pet-name">${selectedPetName}</div>
+  `;
+  currentSlot.dataset.pet = selectedPetName;
+  currentSlot.querySelector('.remove-btn').addEventListener('click', (e)=>{ e.stopPropagation(); clearSlot(currentSlot); updateResult(); });
+  if(!currentSlot.querySelector('.attr-row')){
+    const row = document.createElement('div'); row.className='attr-row';
+    ['ride','fly','neon','mega'].forEach(a=>{
+      const btn = document.createElement('button'); btn.className='attr-btn'; btn.innerText=a.toUpperCase(); btn.dataset.attr=a;
+      if(chooseRow.querySelector(`.choose-btn[data-attr=\"${a}\"]`)?.classList.contains('active')) btn.classList.add('active');
+      btn.addEventListener('click',(ev)=>{ ev.stopPropagation(); btn.classList.toggle('active'); updateResult(); });
+      row.appendChild(btn);
+    });
+    currentSlot.appendChild(row);
+  }
+  chooseModal.classList.remove('show'); modal.classList.remove('show'); currentSlot = null; selectedPetName = null; updateResult();
+});
+function clearSlot(slot){ delete slot.dataset.pet; slot.innerHTML = '<div class="plus">+</div>'; }
+function computeSlotValue(slot){ const name = slot.dataset.pet; if(!name) return 0; const base = petsData[name]?.base || 0; const activeBtns = slot.querySelectorAll('.attr-btn.active'); const active = {}; activeBtns.forEach(b=> active[b.dataset.attr]=true); let val = base; if(active.ride) val *= MULT.ride; if(active.fly) val *= MULT.fly; if(active.neon && active.mega){ val = base * MULT.mega; } else if(active.neon){ val *= MULT.neon; } else if(active.mega){ val = base * MULT.mega; } return Math.round(val); }
+function getTotal(side){ const slots = document.querySelectorAll(`#${side}Grid .slot`); let t=0; slots.forEach(s=> t+= computeSlotValue(s)); return t; }
+function updateResult(){ const offer = getTotal('offer'), receive = getTotal('receive'); if(offer===0 && receive===0){ resultDiv.className='result empty'; resultDiv.innerText='Add pets to start'; return; } let cls='fair', msg='⚖️ Fair trade'; if(receive > offer * 1.2){ cls='win'; msg='🔥 Win — this trade is winning!'; } else if(offer > receive * 1.2){ cls='lose'; msg='😢 Lose — disadvantageous'; } else { cls='fair'; msg='⚖️ Fair — balanced'; } resultDiv.className='result '+cls; resultDiv.innerText = `${msg} (Offer: ${offer} | Received: ${receive})`; }
+document.getElementById('clearOffer').addEventListener('click', ()=>{ document.querySelectorAll('#offerGrid .slot').forEach(s=> clearSlot(s)); updateResult(); });
+document.getElementById('clearReceive').addEventListener('click', ()=>{ document.querySelectorAll('#receiveGrid .slot').forEach(s=> clearSlot(s)); updateResult(); });
+/* start */
+loadPets();
+</script>
+</body>
+</html>
